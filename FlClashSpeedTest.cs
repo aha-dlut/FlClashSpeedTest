@@ -247,6 +247,7 @@ namespace FlClashSpeedTest
         private Button btnFast;
         private Button btnSwitch;
         private Button btnCloseConn;
+        private Button btnTraySettings;
         private DataGridView grid;
         private ProgressBar progress;
         private Label statusLabel;
@@ -328,6 +329,19 @@ namespace FlClashSpeedTest
 
             BuildUi();
             BuildTray();
+            this.Shown += (s, e) =>
+            {
+                // 某些 Windows 11 环境在消息循环启动前创建 NotifyIcon 不会显示，Shown 后再注册一次
+                try
+                {
+                    if (trayIcon != null)
+                    {
+                        trayIcon.Visible = false;
+                        trayIcon.Visible = true;
+                    }
+                }
+                catch { }
+            };
             scheduleTimer = new System.Windows.Forms.Timer { Interval = 1000 };
             scheduleTimer.Tick += async (s, e) => await OnScheduleTickAsync();
             scheduleTimer.Start();
@@ -341,7 +355,7 @@ namespace FlClashSpeedTest
                     if (!trayHintShown)
                     {
                         trayHintShown = true;
-                        Notify("FlClash 测速仍在运行", "已最小化到托盘；定时任务继续运行。若右下角看不到图标，点任务栏 ^ 展开，或再次双击 exe 打开主界面。", ToolTipIcon.Info);
+                        Notify("FlClash 测速仍在运行", "已最小化到托盘；定时任务继续运行。若看不到图标，请点设置 → 个性化 → 任务栏 → 其他系统托盘图标，打开 FlClashSpeedTest；或再次双击 exe 打开主界面。", ToolTipIcon.Info);
                     }
                     return;
                 }
@@ -451,7 +465,8 @@ namespace FlClashSpeedTest
             btnFast = new Button { Text = "测全部并切最快", Location = new Point(280, 126), Size = new Size(135, 30) };
             btnSwitch = new Button { Text = "切换到所选", Location = new Point(424, 126), Size = new Size(105, 30) };
             btnCloseConn = new Button { Text = "断开旧连接", Location = new Point(812, 126), Size = new Size(105, 30) };
-            Controls.AddRange(new Control[] { btnAll, btnSel, btnStop, btnFast, btnSwitch, btnCloseConn });
+            btnTraySettings = new Button { Text = "托盘图标设置", Location = new Point(925, 126), Size = new Size(120, 30) };
+            Controls.AddRange(new Control[] { btnAll, btnSel, btnStop, btnFast, btnSwitch, btnCloseConn, btnTraySettings });
 
             progress = new ProgressBar { Location = new Point(548, 130), Size = new Size(250, 22) };
             Controls.Add(progress);
@@ -523,6 +538,18 @@ namespace FlClashSpeedTest
                 catch (Exception ex)
                 {
                     SetStatus("断开旧连接失败：" + ex.Message);
+                }
+            };
+            btnTraySettings.Click += (s, e) =>
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo("ms-settings:taskbar") { UseShellExecute = true });
+                    SetStatus("已打开任务栏设置：展开“其他系统托盘图标”，把 FlClashSpeedTest 打开。");
+                }
+                catch (Exception ex)
+                {
+                    SetStatus("打开设置失败：" + ex.Message + " —— 请手动打开 设置 → 个性化 → 任务栏 → 其他系统托盘图标。");
                 }
             };
             grid.CellDoubleClick += async (s, e) =>
@@ -1481,6 +1508,7 @@ namespace FlClashSpeedTest
             btnFast.Enabled = !on;
             btnSwitch.Enabled = !on;
             btnCloseConn.Enabled = !on;
+            btnTraySettings.Enabled = !on;
             btnConnect.Enabled = !on;
             btnStop.Enabled = on;
             groupCombo.Enabled = !on;
