@@ -1,0 +1,83 @@
+name: Build and Sign
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  build-sign-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build unsigned EXE
+        shell: pwsh
+        run: |
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /target:winexe /out:FlClashSpeedTest.exe `
+            /win32icon:app.ico /win32manifest:app.manifest `
+            /r:System.dll /r:System.Core.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll `
+            /r:System.Data.dll /r:System.Net.Http.dll /r:System.Web.Extensions.dll /r:System.Xml.dll `
+            FlClashSpeedTest.cs AssemblyInfo.cs
+          if ($LASTEXITCODE -ne 0) { throw "csc build failed" }
+          $v = (Get-Item .\FlClashSpeedTest.exe).VersionInfo
+          if ($v.ProductName -ne 'FlClash SpeedTest' -or $v.ProductVersion -ne '1.0.0.0') {
+            throw "Unexpected version metadata: $($v.ProductName) / $($v.ProductVersion)"
+          }
+
+      - name: Upload unsigned artifact
+        id: upload-unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-exe
+          path: FlClashSpeedTest.exe
+          if-no-files-found: error
+
+      - name: Submit signing request
+        id: sign
+        if: ${{ vars.SIGNPATH_PROJECT_SLUG != '' }}
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+          parameters: |
+            version: "1.0.0.0"
+
+      - name: Verify signed EXE
+        if: ${{ steps.sign.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          $sig = Get-AuthenticodeSignature .\signed\FlClashSpeedTest.exe
+          $sig | Format-List
+          if ($sig.Status -ne 'Valid') { throw "Signature not valid: $($sig.Status)" }
+
+      - name: Upload signed artifact
+        if: ${{ steps.sign.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-exe
+          path: signed/FlClashSpeedTest.exe
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') && steps.sign.outcome == 'success'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: signed/FlClashSpeedTest.exe
+          body: |
+            Signed with SignPath Foundation.
+
+            Code signing policy: https://github.com/aha-dlut/FlClashSpeedTest/blob/main/CODE_SIGNING_POLICY.md
