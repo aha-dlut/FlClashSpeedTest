@@ -36,18 +36,46 @@ namespace FlClashSpeedTest
             }
 
             Mutex singleInstance = null;
+            EventWaitHandle showEvent = null;
             if (args.Length == 0)
             {
                 bool createdNew;
                 singleInstance = new Mutex(true, "Local\\FlClashSpeedTest_SingleInstance", out createdNew);
                 if (!createdNew)
                 {
-                    MessageBox.Show("FlClashSpeedTest 已经在运行，请查看右下角托盘图标。", "FlClash 节点测速器", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    try
+                    {
+                        using (var ev = EventWaitHandle.OpenExisting("Local\\FlClashSpeedTest_Show")) ev.Set();
+                    }
+                    catch
+                    {
+                        MessageBox.Show("FlClashSpeedTest 已经在运行。如果看不到窗口，请点任务栏右下角的 ^ 展开托盘图标。", "FlClash 节点测速器", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
                     return;
                 }
+                showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\FlClashSpeedTest_Show");
             }
 
             var form = new MainForm();
+            if (showEvent != null)
+            {
+                var listener = new Thread(() =>
+                {
+                    try
+                    {
+                        while (true)
+                        {
+                            showEvent.WaitOne();
+                            if (form.IsDisposed) break;
+                            try { form.BeginInvoke(new Action(() => form.ShowMainWindow())); }
+                            catch { break; }
+                        }
+                    }
+                    catch { }
+                });
+                listener.IsBackground = true;
+                listener.Start();
+            }
             if (args.Any(a => a == "--traytest"))
             {
                 form.Shown += async (s, e) =>
@@ -313,7 +341,7 @@ namespace FlClashSpeedTest
                     if (!trayHintShown)
                     {
                         trayHintShown = true;
-                        Notify("FlClash 测速仍在运行", "已最小化到托盘；定时任务继续运行，右键托盘图标可退出。", ToolTipIcon.Info);
+                        Notify("FlClash 测速仍在运行", "已最小化到托盘；定时任务继续运行。若右下角看不到图标，点任务栏 ^ 展开，或再次双击 exe 打开主界面。", ToolTipIcon.Info);
                     }
                     return;
                 }
@@ -376,10 +404,10 @@ namespace FlClashSpeedTest
 
             var lblConc = new Label { Text = "并发", Location = new Point(845, 56), AutoSize = true };
             Controls.Add(lblConc);
-            concurrencyBox = new NumericUpDown { Location = new Point(885, 52), Size = new Size(50, 26), Minimum = 1, Maximum = 5, Value = 3 };
+            concurrencyBox = new NumericUpDown { Location = new Point(885, 52), Size = new Size(50, 26), Minimum = 1, Maximum = 10, Value = 3 };
             concurrencyBox.Leave += (s, e) => SaveSettings();
             Controls.Add(concurrencyBox);
-            var lblConcHint = new Label { Text = "1-5（并发越高越快，但会互相抢带宽）", Location = new Point(940, 56), AutoSize = true, ForeColor = Color.FromArgb(110, 110, 110) };
+            var lblConcHint = new Label { Text = "1-10（并发越高越快，但会互相抢带宽）", Location = new Point(940, 56), AutoSize = true, ForeColor = Color.FromArgb(110, 110, 110) };
             Controls.Add(lblConcHint);
 
             var lblFilter = new Label { Text = "筛选", Location = new Point(10, 92), AutoSize = true };
@@ -568,7 +596,7 @@ namespace FlClashSpeedTest
                     sizeBox.Text = GetString(d, "DownloadMB", sizeBox.Text);
                     mixedPort = GetString(d, "MixedPort", mixedPort);
                     int conc;
-                    if (int.TryParse(GetString(d, "Concurrency", ""), out conc) && conc >= 1 && conc <= 5) concurrencyBox.Value = conc;
+                    if (int.TryParse(GetString(d, "Concurrency", ""), out conc) && conc >= 1 && conc <= 10) concurrencyBox.Value = conc;
                     object fv;
                     savedFilters.Clear();
                     if (d.TryGetValue("Filters", out fv))
@@ -1183,6 +1211,11 @@ namespace FlClashSpeedTest
             BringToFront();
         }
 
+        public void ShowMainWindow()
+        {
+            ShowFromTray();
+        }
+
         private void Notify(string title, string text, ToolTipIcon icon)
         {
             try
@@ -1537,6 +1570,7 @@ namespace FlClashSpeedTest
             if (!int.TryParse(sizeBox.Text.Trim(), out size) || size < 1) { SetStatus("下载大小要填正整数（MB）。"); return; }
             int conc = (int)concurrencyBox.Value;
             if (conc < 1) conc = 1;
+            if (conc > 10) conc = 10;
 
             var prev = await CurrentNodeAsync();
             cts = new CancellationTokenSource();
