@@ -76,7 +76,26 @@ namespace FlClashSpeedTest
                 listener.IsBackground = true;
                 listener.Start();
             }
-            if (args.Any(a => a == "--minimizetest"))
+            if (args.Any(a => a == "--expandtest"))
+            {
+                var group = args.SkipWhile(a => a != "--expandtest").Skip(1).FirstOrDefault();
+                if (string.IsNullOrEmpty(group)) group = "自动选择";
+                form.Shown += async (s, e) =>
+                {
+                    string result;
+                    try
+                    {
+                        form.LoadSettings();
+                        await form.ConnectAsync();
+                        await Task.Delay(300);
+                        result = form.ExpandForTest(group);
+                    }
+                    catch (Exception ex) { result = "EXPANDTEST ERROR: " + ex.Message; }
+                    File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "expandtest.log"), result, Encoding.UTF8);
+                    form.CloseForExit();
+                };
+            }
+            else if (args.Any(a => a == "--minimizetest"))
             {
                 form.Shown += async (s, e) =>
                 {
@@ -914,6 +933,29 @@ namespace FlClashSpeedTest
             return (int.TryParse(sizeBox.Text.Trim(), out s) && s > 0) ? s : 0;
         }
 
+        private List<string> ExpandTestCandidates(List<string> names)
+        {
+            var result = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var autoGroups = GetAutoGroupsInParent();
+            foreach (var n in names)
+            {
+                if (IsLeafProxy(n))
+                {
+                    if (seen.Add(n)) result.Add(n);
+                    continue;
+                }
+                if (IsAutoGroupProxy(n) && autoGroups.Contains(n))
+                {
+                    foreach (var leaf in GetAutoGroupCandidates(n))
+                    {
+                        if (seen.Add(leaf)) result.Add(leaf);
+                    }
+                }
+            }
+            return result;
+        }
+
         private ScheduleTargetInfo ResolveScheduleTarget()
         {
             var res = new ScheduleTargetInfo();
@@ -1237,6 +1279,12 @@ namespace FlClashSpeedTest
                 "\r\nNEXT=" + (nextRun > DateTime.MinValue ? nextRun.ToString("HH:mm:ss") : "") + "\r\nSTATUS=" + statusLabel.Text;
         }
 
+        public string ExpandForTest(string group)
+        {
+            var targets = ExpandTestCandidates(new List<string> { group });
+            return "GROUP=" + group + "\r\nCOUNT=" + targets.Count + "\r\nNODES=" + string.Join("|", targets.ToArray());
+        }
+
         public async Task<string> RunMinimizeTestAsync()
         {
             LoadSettings();
@@ -1296,7 +1344,7 @@ namespace FlClashSpeedTest
                 r["Speed"] = "—";
                 r["Mbps"] = "—";
                 r["Latency"] = "—";
-                r["Status"] = IsGroupProxy(n) ? "自动组（不测，可切换）" : "未测";
+                r["Status"] = IsGroupProxy(n) ? "自动组（测内部节点）" : "未测";
                 r["Current"] = (n == now) ? "●" : "";
                 table.Rows.Add(r);
                 rowByNode[n] = r;
@@ -1513,8 +1561,8 @@ namespace FlClashSpeedTest
         {
             if (testing) return;
             if (string.IsNullOrEmpty(groupName)) { SetStatus("请先连接 FlClash 并选择测试组。"); return; }
-            var leaves = names.Where(IsLeafProxy).ToList();
-            if (leaves.Count == 0) { SetStatus("所选项目都是自动组（如 自动选择），没有可测的叶子节点。"); return; }
+            var leaves = ExpandTestCandidates(names);
+            if (leaves.Count == 0) { SetStatus("没有可测的叶子节点（自动组内也没有可用成员）。"); return; }
             var url = urlBox.Text.Trim();
             if (string.IsNullOrEmpty(url)) { SetStatus("请填写测速 URL。"); return; }
             int size;
