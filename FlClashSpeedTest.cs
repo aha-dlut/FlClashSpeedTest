@@ -35,114 +35,8 @@ namespace FlClashSpeedTest
                 return;
             }
 
-            Mutex singleInstance = null;
-            EventWaitHandle showEvent = null;
-            if (args.Length == 0)
-            {
-                bool createdNew;
-                singleInstance = new Mutex(true, "Local\\FlClashSpeedTest_SingleInstance", out createdNew);
-                if (!createdNew)
-                {
-                    try
-                    {
-                        using (var ev = EventWaitHandle.OpenExisting("Local\\FlClashSpeedTest_Show")) ev.Set();
-                    }
-                    catch
-                    {
-                        MessageBox.Show("FlClashSpeedTest 已经在运行。如果看不到窗口，请点任务栏上的 FlClash 节点测速器 按钮。", "FlClash 节点测速器", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    }
-                    return;
-                }
-                showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\FlClashSpeedTest_Show");
-            }
-
             var form = new MainForm();
-            if (showEvent != null)
-            {
-                var listener = new Thread(() =>
-                {
-                    try
-                    {
-                        while (true)
-                        {
-                            showEvent.WaitOne();
-                            if (form.IsDisposed) break;
-                            try { form.BeginInvoke(new Action(() => form.ShowMainWindow())); }
-                            catch { break; }
-                        }
-                    }
-                    catch { }
-                });
-                listener.IsBackground = true;
-                listener.Start();
-            }
-            if (args.Any(a => a == "--expandtest"))
-            {
-                var group = args.SkipWhile(a => a != "--expandtest").Skip(1).FirstOrDefault();
-                if (string.IsNullOrEmpty(group)) group = "自动选择";
-                form.Shown += async (s, e) =>
-                {
-                    string result;
-                    try
-                    {
-                        form.LoadSettings();
-                        await form.ConnectAsync();
-                        await Task.Delay(300);
-                        result = form.ExpandForTest(group);
-                    }
-                    catch (Exception ex) { result = "EXPANDTEST ERROR: " + ex.Message; }
-                    File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "expandtest.log"), result, Encoding.UTF8);
-                    form.CloseForExit();
-                };
-            }
-            else if (args.Any(a => a == "--minimizetest"))
-            {
-                form.Shown += async (s, e) =>
-                {
-                    string result;
-                    try { result = await form.RunMinimizeTestAsync(); }
-                    catch (Exception ex) { result = "MINIMIZETEST ERROR: " + ex.Message; }
-                    File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "minimizetest.log"), result, Encoding.UTF8);
-                    form.CloseForExit();
-                };
-            }
-            else if (args.Any(a => a == "--timertest"))
-            {
-                form.Shown += async (s, e) =>
-                {
-                    string result;
-                    try { result = await form.RunTimerTestAsync(); }
-                    catch (Exception ex) { result = "TIMERTEST ERROR: " + ex.Message; }
-                    File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "timertest.log"), result, Encoding.UTF8);
-                    form.CloseForExit();
-                };
-            }
-            else if (args.Any(a => a == "--schedrun"))
-            {
-                form.Shown += async (s, e) =>
-                {
-                    string result;
-                    try { result = await form.RunScheduledForTestAsync(); }
-                    catch (Exception ex) { result = "SCHEDRUN ERROR: " + ex.Message; }
-                    File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "schedrun.log"), result, Encoding.UTF8);
-                    form.CloseForExit();
-                };
-            }
-            else if (args.Any(a => a == "--schedtest"))
-            {
-                var autoGroup = args.SkipWhile(a => a != "--schedtest").Skip(1).FirstOrDefault();
-                form.Shown += async (s, e) =>
-                {
-                    form.LoadSettings();
-                    await form.ConnectAsync();
-                    await Task.Delay(300);
-                    if (!string.IsNullOrEmpty(autoGroup)) form.SetScheduleScopeForTest(true, autoGroup);
-                    await Task.Delay(300);
-                    File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "schedtest.log"), form.ScheduleDiagnostics(), Encoding.UTF8);
-                    form.CloseForExit();
-                };
-            }
-            else if (args.Any(a => a == "--filterbench"))
+            if (args.Any(a => a == "--filterbench"))
             {
                 var kw = args.SkipWhile(a => a != "--filterbench").Skip(1).FirstOrDefault();
                 if (string.IsNullOrEmpty(kw)) kw = "日本";
@@ -156,7 +50,7 @@ namespace FlClashSpeedTest
                     try { result = await form.BenchAsync(); }
                     catch (Exception ex) { result = "FILTERBENCH ERROR: " + ex.Message; }
                     File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "filterbench.log"), "FILTER=" + kw + "\r\n" + result, Encoding.UTF8);
-                    form.CloseForExit();
+                    form.Close();
                 };
             }
             else if (args.Any(a => a == "--filtertest"))
@@ -171,7 +65,7 @@ namespace FlClashSpeedTest
                     form.SetFilterForTest(kw);
                     await Task.Delay(300);
                     File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "filtertest.log"), form.Diagnostics(), Encoding.UTF8);
-                    form.CloseForExit();
+                    form.Close();
                 };
             }
             else if (args.Any(a => a == "--benchtest"))
@@ -183,7 +77,7 @@ namespace FlClashSpeedTest
                     try { result = await form.BenchAsync(); }
                     catch (Exception ex) { result = "BENCH ERROR: " + ex.Message; }
                     File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "benchtest.log"), result, Encoding.UTF8);
-                    form.CloseForExit();
+                    form.Close();
                 };
             }
             else if (args.Any(a => a == "--smoketest"))
@@ -194,7 +88,7 @@ namespace FlClashSpeedTest
                     await form.ConnectAsync();
                     await Task.Delay(500);
                     File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "smoketest.log"), form.Diagnostics(), Encoding.UTF8);
-                    form.CloseForExit();
+                    form.Close();
                 };
             }
             else
@@ -202,7 +96,6 @@ namespace FlClashSpeedTest
                 form.Shown += async (s, e) => { form.LoadSettings(); await form.ConnectAsync(); };
             }
             Application.Run(form);
-            GC.KeepAlive(singleInstance);
         }
     }
 
@@ -234,23 +127,6 @@ namespace FlClashSpeedTest
         public string Error;
     }
 
-    internal class ScopeItem
-    {
-        public string Text;
-        public string GroupName;
-        public bool IsAuto;
-        public override string ToString() { return Text; }
-    }
-
-    internal class ScheduleTargetInfo
-    {
-        public List<string> Nodes = new List<string>();
-        public string Label = "";
-        public string Error;
-        public bool Fallback;
-        public string Kind;
-    }
-
     public class MainForm : Form
     {
         private TextBox apiBox;
@@ -266,51 +142,13 @@ namespace FlClashSpeedTest
         private Button btnFast;
         private Button btnSwitch;
         private Button btnCloseConn;
-        private Button btnExit;
         private DataGridView grid;
         private ProgressBar progress;
         private Label statusLabel;
 
-        // 定时测速
-        private CheckBox chkSchedule;
-        private ComboBox scopeCombo;
-        private NumericUpDown intervalBox;
-        private CheckBox chkAutoSwitch;
-        private CheckBox chkDisconnect;
-        private Label lblScheduleInfo;
-        private System.Windows.Forms.Timer scheduleTimer;
-        private DateTime nextRun = DateTime.MinValue;
-        private DateTime lastRun = DateTime.MinValue;
-        private bool scheduleEnabled;
-        private bool scheduleRunning;
-        private string scheduleMode = "filter";
-        private string scheduleAutoGroup = "";
-        private int scheduleInterval = 60;
-        private bool loadingSettings;
-        private bool loadingSchedule;
-        private bool allowExit;
-
         private readonly JavaScriptSerializer jss = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
         private const string DefaultTestUrl = "https://proof.ovh.net/files/100Mb.dat";
         private const string OldDefaultTestUrl = "https://dl.google.com/chrome/mac/universal/stable/GGRO/googlechrome.dmg";
-        private static readonly Dictionary<string, string[]> RegionAliases = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
-        {
-            { "日本", new[] { "日本", "japan", "jp", "jpn", "东京", "tokyo", "大阪", "osaka" } },
-            { "新加坡", new[] { "新加坡", "singapore", "sg", "sgp", "狮城" } },
-            { "香港", new[] { "香港", "hong kong", "hk", "hkg" } },
-            { "台湾", new[] { "台湾", "臺灣", "taiwan", "tw", "twn", "台北" } },
-            { "美国", new[] { "美国", "united states", "usa", "us", "洛杉矶", "los angeles", "圣何塞", "san jose" } },
-            { "韩国", new[] { "韩国", "korea", "kr", "kor", "首尔", "seoul" } }
-        };
-        private static readonly Dictionary<string, string[]> RegionCoreAliases = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
-        {
-            { "日本", new[] { "日本", "japan", "jp", "jpn" } },
-            { "新加坡", new[] { "新加坡", "singapore", "sg", "sgp" } },
-            { "香港", new[] { "香港", "hong kong", "hk", "hkg" } },
-            { "台湾", new[] { "台湾", "臺灣", "taiwan", "tw", "twn" } },
-            { "美国", new[] { "美国", "united states", "usa", "us" } },
-            { "韩国", new[] { "韩国", "korea", "kr", "kor" } }
-        };
         private Dictionary<string, object> proxies;
         private string controller = "http://127.0.0.1:9090";
         private string secret = "";
@@ -335,37 +173,19 @@ namespace FlClashSpeedTest
         public MainForm()
         {
             Text = "FlClash 节点测速器";
-            ClientSize = new Size(1140, 820);
-            MinimumSize = new Size(1000, 680);
+            ClientSize = new Size(1140, 760);
+            MinimumSize = new Size(1000, 620);
             StartPosition = FormStartPosition.CenterScreen;
             BackColor = Color.FromArgb(246, 247, 249);
             Font = new Font("Microsoft YaHei UI", 9.5f);
             try { Icon = new Icon(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app.ico")); } catch { }
 
             BuildUi();
-            scheduleTimer = new System.Windows.Forms.Timer { Interval = 1000 };
-            scheduleTimer.Tick += async (s, e) => await OnScheduleTickAsync();
-            scheduleTimer.Start();
             FormClosing += (s, e) =>
             {
                 try { SaveSettings(); } catch { }
-                if (!allowExit && e.CloseReason == CloseReason.UserClosing)
-                {
-                    e.Cancel = true;
-                    WindowState = FormWindowState.Minimized;
-                    ShowInTaskbar = true;
-                    SetStatus("已最小化到任务栏，定时任务继续运行；要退出请点“退出程序”。");
-                    return;
-                }
                 try { if (cts != null) cts.Cancel(); } catch { }
-                try { if (scheduleTimer != null) scheduleTimer.Stop(); } catch { }
             };
-        }
-
-        public void CloseForExit()
-        {
-            allowExit = true;
-            Close();
         }
 
         private void BuildUi()
@@ -392,10 +212,7 @@ namespace FlClashSpeedTest
                 if (loadingGroups || groupCombo.SelectedItem == null) return;
                 groupName = groupCombo.SelectedItem.ToString();
                 RefreshNodes();
-                RefreshScheduleScopes();
-                if (scheduleEnabled) nextRun = DateTime.Now.AddMinutes(scheduleInterval);
                 SaveSettings();
-                UpdateScheduleInfo();
             };
             Controls.Add(groupCombo);
             var lblGroupHint = new Label { Text = "仅手动组", Location = new Point(836, 16), AutoSize = true, ForeColor = Color.FromArgb(110, 110, 110) };
@@ -410,7 +227,7 @@ namespace FlClashSpeedTest
             var lblSize = new Label { Text = "下载 MB", Location = new Point(730, 56), AutoSize = true };
             Controls.Add(lblSize);
             sizeBox = new TextBox { Location = new Point(792, 52), Size = new Size(42, 26), Text = "12" };
-            sizeBox.Leave += (s, e) => { SaveSettings(); UpdateScheduleInfo(); };
+            sizeBox.Leave += (s, e) => SaveSettings();
             Controls.Add(sizeBox);
 
             var lblConc = new Label { Text = "并发", Location = new Point(845, 56), AutoSize = true };
@@ -424,13 +241,7 @@ namespace FlClashSpeedTest
             var lblFilter = new Label { Text = "筛选", Location = new Point(10, 92), AutoSize = true };
             Controls.Add(lblFilter);
             filterBox = new TextBox { Location = new Point(48, 88), Size = new Size(180, 26) };
-            filterBox.TextChanged += (s, e) =>
-            {
-                if (loadingSettings || loadingPresets || proxies == null) return;
-                ApplyFilter();
-                UpdateScheduleInfo();
-            };
-            filterBox.Leave += (s, e) => { SaveSettings(); UpdateScheduleInfo(); };
+            filterBox.TextChanged += (s, e) => { if (!loadingPresets && proxies != null) ApplyFilter(); };
             Controls.Add(filterBox);
             btnSaveFilter = new Button { Text = "保存当前", Location = new Point(236, 86), Size = new Size(78, 28) };
             btnSaveFilter.Click += (s, e) => SaveCurrentFilter();
@@ -462,37 +273,15 @@ namespace FlClashSpeedTest
             btnFast = new Button { Text = "测全部并切最快", Location = new Point(280, 126), Size = new Size(135, 30) };
             btnSwitch = new Button { Text = "切换到所选", Location = new Point(424, 126), Size = new Size(105, 30) };
             btnCloseConn = new Button { Text = "断开旧连接", Location = new Point(812, 126), Size = new Size(105, 30) };
-            btnExit = new Button { Text = "退出程序", Location = new Point(925, 126), Size = new Size(105, 30) };
-            Controls.AddRange(new Control[] { btnAll, btnSel, btnStop, btnFast, btnSwitch, btnCloseConn, btnExit });
+            Controls.AddRange(new Control[] { btnAll, btnSel, btnStop, btnFast, btnSwitch, btnCloseConn });
 
             progress = new ProgressBar { Location = new Point(548, 130), Size = new Size(250, 22) };
             Controls.Add(progress);
 
-            chkSchedule = new CheckBox { Text = "启用定时", Location = new Point(10, 166), AutoSize = true };
-            Controls.Add(chkSchedule);
-            var lblScope = new Label { Text = "范围", Location = new Point(112, 169), AutoSize = true };
-            Controls.Add(lblScope);
-            scopeCombo = new ComboBox { Location = new Point(150, 164), Size = new Size(270, 26), DropDownStyle = ComboBoxStyle.DropDownList };
-            Controls.Add(scopeCombo);
-            var lblInterval = new Label { Text = "间隔", Location = new Point(432, 169), AutoSize = true };
-            Controls.Add(lblInterval);
-            intervalBox = new NumericUpDown { Location = new Point(470, 164), Size = new Size(55, 26), Minimum = 5, Maximum = 1440, Value = 60 };
-            Controls.Add(intervalBox);
-            var lblMin = new Label { Text = "分钟", Location = new Point(530, 169), AutoSize = true };
-            Controls.Add(lblMin);
-            chkAutoSwitch = new CheckBox { Text = "测完切最快", Location = new Point(578, 166), AutoSize = true, Checked = true };
-            Controls.Add(chkAutoSwitch);
-            chkDisconnect = new CheckBox { Text = "切换后断开旧连接", Location = new Point(700, 166), AutoSize = true };
-            Controls.Add(chkDisconnect);
-            var lblScheduleHint = new Label { Text = "自动组忽略筛选；关闭窗口=最小化，定时继续", Location = new Point(850, 169), AutoSize = true, ForeColor = Color.FromArgb(110, 110, 110) };
-            Controls.Add(lblScheduleHint);
-            lblScheduleInfo = new Label { Text = "定时未启用", Location = new Point(10, 198), Size = new Size(1100, 24), ForeColor = Color.FromArgb(70, 70, 70) };
-            Controls.Add(lblScheduleInfo);
-
             grid = new DataGridView
             {
-                Location = new Point(10, 232),
-                Size = new Size(1120, 500),
+                Location = new Point(10, 166),
+                Size = new Size(1120, 520),
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom,
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
@@ -508,7 +297,7 @@ namespace FlClashSpeedTest
 
             statusLabel = new Label
             {
-                Location = new Point(10, 750),
+                Location = new Point(10, 700),
                 Size = new Size(1120, 46),
                 Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom,
                 ForeColor = Color.FromArgb(70, 70, 70)
@@ -537,19 +326,12 @@ namespace FlClashSpeedTest
                     SetStatus("断开旧连接失败：" + ex.Message);
                 }
             };
-            btnExit.Click += (s, e) => CloseForExit();
             grid.CellDoubleClick += async (s, e) =>
             {
                 if (e.RowIndex < 0 || testing) return;
                 var name = Convert.ToString(grid.Rows[e.RowIndex].Cells["Node"].Value);
                 if (!string.IsNullOrEmpty(name)) await SwitchToNodeAsync(name);
             };
-
-            chkSchedule.CheckedChanged += (s, e) => OnScheduleEnabledChanged();
-            scopeCombo.SelectedIndexChanged += (s, e) => OnScheduleScopeChanged();
-            intervalBox.ValueChanged += (s, e) => OnScheduleIntervalChanged();
-            chkAutoSwitch.CheckedChanged += (s, e) => { if (!loadingSettings) { SaveSettings(); UpdateScheduleInfo(); } };
-            chkDisconnect.CheckedChanged += (s, e) => { if (!loadingSettings) { SaveSettings(); UpdateScheduleInfo(); } };
         }
 
         public static ConfigInfo FindFlClashConfig()
@@ -593,7 +375,6 @@ namespace FlClashSpeedTest
 
         public void LoadSettings()
         {
-            loadingSettings = true;
             if (File.Exists(settingsPath))
             {
                 try
@@ -603,7 +384,6 @@ namespace FlClashSpeedTest
                     apiBox.Text = GetString(d, "Controller", apiBox.Text);
                     secretBox.Text = GetString(d, "Secret", "");
                     groupName = GetString(d, "Group", groupName);
-                    filterBox.Text = GetString(d, "Filter", "");
                     var savedUrl = GetString(d, "TestUrl", "");
                     urlBox.Text = (string.IsNullOrEmpty(savedUrl) || savedUrl == OldDefaultTestUrl) ? DefaultTestUrl : savedUrl;
                     sizeBox.Text = GetString(d, "DownloadMB", sizeBox.Text);
@@ -620,17 +400,6 @@ namespace FlClashSpeedTest
                             if (t.Length > 0 && !savedFilters.Any(x => x.Equals(t, StringComparison.OrdinalIgnoreCase))) savedFilters.Add(t);
                         }
                     }
-                    scheduleEnabled = GetBool(d, "ScheduleEnabled", false);
-                    scheduleMode = GetString(d, "ScheduleMode", "filter");
-                    if (scheduleMode != "autogroup") scheduleMode = "filter";
-                    scheduleAutoGroup = GetString(d, "ScheduleAutoGroup", "");
-                    int iv;
-                    if (int.TryParse(GetString(d, "ScheduleInterval", ""), out iv) && iv >= 5 && iv <= 1440) scheduleInterval = iv;
-                    chkSchedule.Checked = scheduleEnabled;
-                    intervalBox.Value = scheduleInterval;
-                    chkAutoSwitch.Checked = GetBool(d, "ScheduleAutoSwitch", true);
-                    chkDisconnect.Checked = GetBool(d, "ScheduleDisconnect", false);
-                    nextRun = scheduleEnabled ? DateTime.Now.AddMinutes(scheduleInterval) : DateTime.MinValue;
                 }
                 catch { }
             }
@@ -643,9 +412,7 @@ namespace FlClashSpeedTest
                 if (conf.MixedPort > 0) mixedPort = conf.MixedPort.ToString();
             }
             if (string.IsNullOrEmpty(apiBox.Text)) apiBox.Text = controller;
-            loadingSettings = false;
             PopulatePresetCombo();
-            UpdateScheduleInfo();
         }
 
         private void SaveSettings()
@@ -661,13 +428,6 @@ namespace FlClashSpeedTest
                     { "DownloadMB", sizeBox.Text.Trim() },
                     { "Concurrency", ((int)concurrencyBox.Value).ToString() },
                     { "Filters", savedFilters },
-                    { "Filter", filterBox == null ? "" : filterBox.Text.Trim() },
-                    { "ScheduleEnabled", scheduleEnabled ? "true" : "false" },
-                    { "ScheduleMode", scheduleMode },
-                    { "ScheduleAutoGroup", scheduleAutoGroup },
-                    { "ScheduleInterval", ((int)intervalBox.Value).ToString() },
-                    { "ScheduleAutoSwitch", chkAutoSwitch.Checked ? "true" : "false" },
-                    { "ScheduleDisconnect", chkDisconnect.Checked ? "true" : "false" },
                     { "MixedPort", mixedPort }
                 };
                 File.WriteAllText(settingsPath, jss.Serialize(d), Encoding.UTF8);
@@ -690,17 +450,6 @@ namespace FlClashSpeedTest
         {
             object v;
             if (d != null && d.TryGetValue(key, out v) && v != null) return Convert.ToString(v);
-            return fallback;
-        }
-
-        private static bool GetBool(Dictionary<string, object> d, string key, bool fallback)
-        {
-            object v;
-            if (d != null && d.TryGetValue(key, out v) && v != null)
-            {
-                bool b;
-                if (bool.TryParse(Convert.ToString(v), out b)) return b;
-            }
             return fallback;
         }
 
@@ -781,10 +530,7 @@ namespace FlClashSpeedTest
                 groupCombo.SelectedItem = groupName;
                 loadingGroups = false;
                 RefreshNodes();
-                RefreshScheduleScopes();
-                if (scheduleEnabled && nextRun == DateTime.MinValue) nextRun = DateTime.Now.AddMinutes(scheduleInterval);
                 SaveSettings();
-                UpdateScheduleInfo();
             }
             catch (Exception ex)
             {
@@ -796,38 +542,6 @@ namespace FlClashSpeedTest
         private bool IsInfoNode(string name)
         {
             return Regex.IsMatch(name, "剩余流量|距离下次重置|套餐到期|官网|到期时间|过期时间");
-        }
-
-        private static bool AliasMatch(string text, string alias)
-        {
-            if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(alias)) return false;
-            if (Regex.IsMatch(alias, @"[\u4e00-\u9fff]"))
-                return text.IndexOf(alias, StringComparison.OrdinalIgnoreCase) >= 0;
-            var pattern = @"(?<![a-z0-9])" + Regex.Escape(alias) + @"(?![a-z0-9])";
-            return Regex.IsMatch(text, pattern, RegexOptions.IgnoreCase);
-        }
-
-        private bool FilterMatches(string nodeName, string keyword)
-        {
-            if (string.IsNullOrEmpty(keyword)) return true;
-            if (AliasMatch(nodeName, keyword)) return true;
-            foreach (var kv in RegionCoreAliases)
-            {
-                var keywordRegion = false;
-                foreach (var core in kv.Value)
-                {
-                    if (AliasMatch(keyword, core)) { keywordRegion = true; break; }
-                    if (Regex.IsMatch(core, @"[\u4e00-\u9fff]") && keyword.IndexOf(core, StringComparison.OrdinalIgnoreCase) >= 0) { keywordRegion = true; break; }
-                }
-                if (!keywordRegion) continue;
-                string[] aliases;
-                if (!RegionAliases.TryGetValue(kv.Key, out aliases)) continue;
-                foreach (var a in aliases)
-                {
-                    if (AliasMatch(nodeName, a)) return true;
-                }
-            }
-            return false;
         }
 
         private bool IsGroupProxy(string name)
@@ -880,425 +594,6 @@ namespace FlClashSpeedTest
             return chosen ?? candidates[0];
         }
 
-        private bool IsAutoGroupProxy(string name)
-        {
-            var d = GetProxy(name);
-            if (d == null || !d.ContainsKey("type")) return false;
-            var t = Convert.ToString(d["type"]);
-            return t == "URLTest" || t == "Fallback" || t == "LoadBalance";
-        }
-
-        private List<string> GetAutoGroupsInParent()
-        {
-            var result = new List<string>();
-            var g = GetGroupInfo();
-            if (g == null || !g.ContainsKey("all")) return result;
-            foreach (var n in AsStringList(g["all"]))
-            {
-                if (IsAutoGroupProxy(n) && !result.Contains(n)) result.Add(n);
-            }
-            return result;
-        }
-
-        private void CollectAutoLeaves(string name, HashSet<string> parentLeaves, HashSet<string> visited, List<string> result)
-        {
-            if (string.IsNullOrEmpty(name) || !visited.Add(name)) return;
-            if (IsLeafProxy(name))
-            {
-                if (parentLeaves.Contains(name) && !IsInfoNode(name) && !result.Contains(name)) result.Add(name);
-                return;
-            }
-            var d = GetProxy(name);
-            if (d == null || !d.ContainsKey("all")) return;
-            foreach (var child in AsStringList(d["all"])) CollectAutoLeaves(child, parentLeaves, visited, result);
-        }
-
-        private List<string> GetAutoGroupCandidates(string autoGroup)
-        {
-            var result = new List<string>();
-            var parent = GetGroupInfo();
-            if (parent == null || !parent.ContainsKey("all")) return result;
-            var parentLeaves = new HashSet<string>();
-            foreach (var n in AsStringList(parent["all"]))
-            {
-                if (IsLeafProxy(n) && !IsInfoNode(n)) parentLeaves.Add(n);
-            }
-            CollectAutoLeaves(autoGroup, parentLeaves, new HashSet<string>(), result);
-            return result;
-        }
-
-        private int GetDownloadSizeMB()
-        {
-            int s;
-            return (int.TryParse(sizeBox.Text.Trim(), out s) && s > 0) ? s : 0;
-        }
-
-        private List<string> ExpandTestCandidates(List<string> names)
-        {
-            var result = new List<string>();
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var autoGroups = GetAutoGroupsInParent();
-            foreach (var n in names)
-            {
-                if (IsLeafProxy(n))
-                {
-                    if (seen.Add(n)) result.Add(n);
-                    continue;
-                }
-                if (IsAutoGroupProxy(n) && autoGroups.Contains(n))
-                {
-                    foreach (var leaf in GetAutoGroupCandidates(n))
-                    {
-                        if (seen.Add(leaf)) result.Add(leaf);
-                    }
-                }
-            }
-            return result;
-        }
-
-        private ScheduleTargetInfo ResolveScheduleTarget()
-        {
-            var res = new ScheduleTargetInfo();
-            var g = GetGroupInfo();
-            if (g == null || !g.ContainsKey("all")) { res.Error = "未连接或测试组不存在"; return res; }
-            var mode = scheduleMode;
-            if (mode == "autogroup")
-            {
-                var autoGroups = GetAutoGroupsInParent();
-                if (!autoGroups.Contains(scheduleAutoGroup))
-                {
-                    if (autoGroups.Count == 0)
-                    {
-                        res.Fallback = true;
-                        mode = "filter";
-                    }
-                    else
-                    {
-                        res.Error = "自动组「" + scheduleAutoGroup + "」当前不存在";
-                        return res;
-                    }
-                }
-                else
-                {
-                    var candidates = GetAutoGroupCandidates(scheduleAutoGroup);
-                    if (candidates.Count == 0)
-                    {
-                        res.Error = "自动组「" + scheduleAutoGroup + "」没有可测的叶子节点";
-                        return res;
-                    }
-                    res.Nodes = candidates;
-                    res.Label = "自动组「" + scheduleAutoGroup + "」";
-                    res.Kind = "autogroup";
-                    return res;
-                }
-            }
-
-            var leaves = new List<string>();
-            foreach (var n in AsStringList(g["all"]))
-            {
-                if (IsLeafProxy(n) && !IsInfoNode(n) && !leaves.Contains(n)) leaves.Add(n);
-            }
-            var kw = filterBox == null ? "" : filterBox.Text.Trim();
-            var matched = kw.Length == 0 ? leaves : leaves.Where(n => FilterMatches(n, kw)).ToList();
-            res.Nodes = matched;
-            res.Label = kw.Length == 0 ? "全部节点" : "筛选「" + kw + "」";
-            res.Kind = "filter";
-            if (matched.Count == 0)
-            {
-                res.Error = kw.Length == 0 ? "测试组没有可测节点" : "没有匹配「" + kw + "」的节点";
-            }
-            return res;
-        }
-
-        private bool ConfirmLargeScheduleTarget()
-        {
-            var t = ResolveScheduleTarget();
-            if (t.Error != null) return true;
-            var per = GetDownloadSizeMB();
-            long est = (long)t.Nodes.Count * per;
-            if (est >= 200)
-            {
-                var text = "当前定时目标：" + t.Label + "\r\n节点数：" + t.Nodes.Count + "，每次约 " + est + "MB。\r\n按每小时运行会消耗大量机场流量，确定启用定时？";
-                var r = MessageBox.Show(this, text, "确认定时流量", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
-                return r == DialogResult.Yes;
-            }
-            return true;
-        }
-
-        private void RefreshScheduleScopes()
-        {
-            if (scopeCombo == null) return;
-            loadingSchedule = true;
-            var autoGroups = GetAutoGroupsInParent();
-            scopeCombo.Items.Clear();
-            scopeCombo.Items.Add(new ScopeItem { Text = "跟随当前筛选（空=全部）", IsAuto = false, GroupName = "" });
-            int selected = 0;
-            int targetIndex = -1;
-            for (int i = 0; i < autoGroups.Count; i++)
-            {
-                var a = autoGroups[i];
-                scopeCombo.Items.Add(new ScopeItem { Text = "自动组：" + a, GroupName = a, IsAuto = true });
-                if (scheduleMode == "autogroup" && string.Equals(a, scheduleAutoGroup, StringComparison.OrdinalIgnoreCase)) targetIndex = i + 1;
-            }
-            if (scheduleMode == "autogroup" && !string.IsNullOrEmpty(scheduleAutoGroup) && targetIndex < 0)
-            {
-                if (autoGroups.Count > 0)
-                {
-                    scopeCombo.Items.Add(new ScopeItem { Text = "自动组：" + scheduleAutoGroup + "（当前不存在）", GroupName = scheduleAutoGroup, IsAuto = true });
-                    targetIndex = scopeCombo.Items.Count - 1;
-                }
-                else
-                {
-                    scheduleMode = "filter";
-                    scheduleAutoGroup = "";
-                }
-            }
-            if (scheduleMode == "autogroup" && targetIndex >= 0) selected = targetIndex;
-            scopeCombo.SelectedIndex = selected;
-            loadingSchedule = false;
-            UpdateScheduleInfo();
-        }
-
-        private void OnScheduleScopeChanged()
-        {
-            if (loadingSettings || loadingSchedule) return;
-            var item = scopeCombo.SelectedItem as ScopeItem;
-            if (item == null) return;
-            if (item.IsAuto)
-            {
-                scheduleMode = "autogroup";
-                scheduleAutoGroup = item.GroupName;
-            }
-            else
-            {
-                scheduleMode = "filter";
-                scheduleAutoGroup = "";
-            }
-            if (scheduleEnabled) nextRun = DateTime.Now.AddMinutes(scheduleInterval);
-            SaveSettings();
-            UpdateScheduleInfo();
-        }
-
-        private void OnScheduleIntervalChanged()
-        {
-            if (loadingSettings) return;
-            scheduleInterval = (int)intervalBox.Value;
-            if (scheduleEnabled) nextRun = DateTime.Now.AddMinutes(scheduleInterval);
-            SaveSettings();
-            UpdateScheduleInfo();
-        }
-
-        private void OnScheduleEnabledChanged()
-        {
-            if (loadingSettings) return;
-            if (chkSchedule.Checked)
-            {
-                if (!ConfirmLargeScheduleTarget())
-                {
-                    loadingSettings = true;
-                    chkSchedule.Checked = false;
-                    loadingSettings = false;
-                    scheduleEnabled = false;
-                    UpdateScheduleInfo();
-                    return;
-                }
-                scheduleEnabled = true;
-                nextRun = DateTime.Now.AddMinutes(scheduleInterval);
-            }
-            else
-            {
-                scheduleEnabled = false;
-                nextRun = DateTime.MinValue;
-            }
-            SaveSettings();
-            UpdateScheduleInfo();
-        }
-
-        private void UpdateScheduleInfo()
-        {
-            if (lblScheduleInfo == null) return;
-            var t = ResolveScheduleTarget();
-            string msg;
-            if (t.Error != null) msg = "目标：" + t.Error;
-            else
-            {
-                var per = GetDownloadSizeMB();
-                long est = (long)t.Nodes.Count * per;
-                msg = "目标：" + t.Label + "，" + t.Nodes.Count + " 个节点，约 " + est + "MB/次";
-                if (t.Fallback) msg += "（当前无自动组，回退筛选/全部）";
-                if (est >= 200) msg += "  ⚠流量较大";
-            }
-            if (scheduleEnabled && nextRun > DateTime.MinValue) msg += "    下次：" + nextRun.ToString("HH:mm:ss");
-            else msg += "    定时未启用";
-            lblScheduleInfo.Text = msg;
-        }
-
-        private async Task OnScheduleTickAsync()
-        {
-            if (!scheduleEnabled || scheduleRunning) return;
-            if (nextRun == DateTime.MinValue) { nextRun = DateTime.Now.AddMinutes(scheduleInterval); UpdateScheduleInfo(); return; }
-            if (DateTime.Now < nextRun) { UpdateScheduleInfo(); return; }
-            if (testing)
-            {
-                nextRun = DateTime.Now.AddMinutes(scheduleInterval);
-                UpdateScheduleInfo();
-                return;
-            }
-            await RunScheduledTargetAsync(false);
-        }
-
-        private async Task RunScheduledTargetAsync(bool manual)
-        {
-            if (testing)
-            {
-                SetStatus("正在测速，稍后再试。");
-                return;
-            }
-            if (scheduleRunning)
-            {
-                SetStatus("定时测速正在运行。");
-                return;
-            }
-            scheduleRunning = true;
-            try
-            {
-                await ConnectAsync();
-                var target = ResolveScheduleTarget();
-                if (target.Error != null)
-                {
-                    SetStatus("定时测速未执行：" + target.Error);
-                    Notify("定时测速未执行", target.Error, ToolTipIcon.Warning);
-                    return;
-                }
-                SetStatus("定时目标：" + target.Label + "，共 " + target.Nodes.Count + " 个节点");
-                bool autoSwitch = chkAutoSwitch.Checked;
-                await TestAsync(target.Nodes, autoSwitch);
-                if (autoSwitch && chkDisconnect.Checked)
-                {
-                    try { await ApiRawAsync(HttpMethod.Delete, "/connections", null); } catch { }
-                }
-                string cur = await CurrentNodeAsync();
-                string msg = "目标：" + target.Label + "，" + target.Nodes.Count + " 个节点；当前：" + (cur ?? "未知");
-                if (target.Fallback) msg = "未发现自动组，已回退到筛选/全部。" + msg;
-                Notify(manual ? "立即测速完成" : "定时测速完成", msg, ToolTipIcon.Info);
-            }
-            catch (Exception ex)
-            {
-                SetStatus("定时测速出错：" + ex.Message);
-                Notify("定时测速出错", ex.Message, ToolTipIcon.Warning);
-            }
-            finally
-            {
-                scheduleRunning = false;
-                if (!manual)
-                {
-                    lastRun = DateTime.Now;
-                    nextRun = DateTime.Now.AddMinutes(scheduleInterval);
-                    UpdateScheduleInfo();
-                    SaveSettings();
-                }
-            }
-        }
-
-        public void ShowMainWindow()
-        {
-            Show();
-            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
-            Activate();
-            BringToFront();
-        }
-
-        private void Notify(string title, string text, ToolTipIcon icon)
-        {
-            try
-            {
-                var log = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "schedule.log");
-                File.AppendAllText(log, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  [" + title + "] " + text + "\r\n", Encoding.UTF8);
-            }
-            catch { }
-        }
-
-        public string ScheduleDiagnostics()
-        {
-            var t = ResolveScheduleTarget();
-            return "MODE=" + scheduleMode + "\r\nAUTO=" + scheduleAutoGroup + "\r\nENABLED=" + scheduleEnabled +
-                "\r\nINTERVAL=" + scheduleInterval + "\r\nNEXT=" + (nextRun > DateTime.MinValue ? nextRun.ToString("yyyy-MM-dd HH:mm:ss") : "") +
-                "\r\nFILTER=" + (filterBox == null ? "" : filterBox.Text) + "\r\nTARGET=" + t.Label + "\r\nCOUNT=" + t.Nodes.Count +
-                "\r\nERROR=" + (t.Error ?? "") + "\r\nFALLBACK=" + t.Fallback + "\r\nAUTO_GROUPS=" + string.Join("|", GetAutoGroupsInParent().ToArray()) +
-                "\r\nTARGETS=" + string.Join("|", t.Nodes.ToArray());
-        }
-
-        public void SetScheduleScopeForTest(bool auto, string group)
-        {
-            if (auto) { scheduleMode = "autogroup"; scheduleAutoGroup = group ?? ""; }
-            else { scheduleMode = "filter"; scheduleAutoGroup = ""; }
-            RefreshScheduleScopes();
-        }
-
-        public async Task<string> RunScheduledForTestAsync()
-        {
-            LoadSettings();
-            filterBox.Text = "Japan";
-            sizeBox.Text = "2";
-            concurrencyBox.Value = 2;
-            scheduleMode = "filter";
-            scheduleAutoGroup = "";
-            await ConnectAsync();
-            await Task.Delay(300);
-            var prev = await CurrentNodeAsync();
-            var target = ResolveScheduleTarget();
-            await RunScheduledTargetAsync(true);
-            var cur = await CurrentNodeAsync();
-            await RestoreNodeAsync(prev);
-            return "PREV=" + (prev ?? "") + "\r\nCURRENT=" + (cur ?? "") + "\r\nTARGET=" + target.Label + "\r\nCOUNT=" + target.Nodes.Count +
-                "\r\nERROR=" + (target.Error ?? "") + "\r\nAVG? see log";
-        }
-
-        public async Task<string> RunTimerTestAsync()
-        {            LoadSettings();
-            filterBox.Text = "Japan";
-            sizeBox.Text = "2";
-            concurrencyBox.Value = 2;
-            chkAutoSwitch.Checked = false;
-            await ConnectAsync();
-            await Task.Delay(300);
-            var before = await CurrentNodeAsync();
-            loadingSettings = true;
-            chkSchedule.Checked = true;
-            loadingSettings = false;
-            scheduleEnabled = true;
-            nextRun = DateTime.Now.AddSeconds(2);
-            var sw = Stopwatch.StartNew();
-            while (sw.Elapsed.TotalSeconds < 35 && lastRun < DateTime.Now.AddMinutes(-1))
-            {
-                await Task.Delay(500);
-                if (lastRun > DateTime.MinValue) break;
-            }
-            var after = await CurrentNodeAsync();
-            return "BEFORE=" + (before ?? "") + "\r\nAFTER=" + (after ?? "") + "\r\nLAST_RUN=" + (lastRun > DateTime.MinValue ? lastRun.ToString("HH:mm:ss") : "") +
-                "\r\nNEXT=" + (nextRun > DateTime.MinValue ? nextRun.ToString("HH:mm:ss") : "") + "\r\nSTATUS=" + statusLabel.Text;
-        }
-
-        public string ExpandForTest(string group)
-        {
-            var targets = ExpandTestCandidates(new List<string> { group });
-            return "GROUP=" + group + "\r\nCOUNT=" + targets.Count + "\r\nNODES=" + string.Join("|", targets.ToArray());
-        }
-
-        public async Task<string> RunMinimizeTestAsync()
-        {
-            LoadSettings();
-            await ConnectAsync();
-            await Task.Delay(300);
-            Close();
-            await Task.Delay(800);
-            var state = WindowState;
-            var visible = Visible;
-            var disposed = IsDisposed;
-            CloseForExit();
-            return "WINDOW=" + state + "\r\nVISIBLE=" + visible + "\r\nDISPOSED=" + disposed;
-        }
-
         private void RefreshNodes()
         {
             allNodes.Clear();
@@ -1328,7 +623,7 @@ namespace FlClashSpeedTest
             var keyword = filterBox.Text == null ? "" : filterBox.Text.Trim();
             var matched = keyword.Length == 0
                 ? allNodes.ToList()
-                : allNodes.Where(n => FilterMatches(n, keyword)).ToList();
+                : allNodes.Where(n => n.IndexOf(keyword, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
 
             rowByNode.Clear();
             nodes.Clear();
@@ -1344,7 +639,7 @@ namespace FlClashSpeedTest
                 r["Speed"] = "—";
                 r["Mbps"] = "—";
                 r["Latency"] = "—";
-                r["Status"] = IsGroupProxy(n) ? "自动组（测内部节点）" : "未测";
+                r["Status"] = IsGroupProxy(n) ? "自动组（不测，可切换）" : "未测";
                 r["Current"] = (n == now) ? "●" : "";
                 table.Rows.Add(r);
                 rowByNode[n] = r;
@@ -1370,7 +665,6 @@ namespace FlClashSpeedTest
             msg += "，当前 [" + now + "]，代理端口 " + mixedPort;
             if (keyword.Length > 0 && nodes.Count == 0) msg = "没有匹配「" + keyword + "」的节点；可清空筛选或换关键词。当前 [" + now + "]，代理端口 " + mixedPort;
             SetStatus(msg);
-            UpdateScheduleInfo();
         }
 
         private void PopulatePresetCombo()
@@ -1479,7 +773,6 @@ namespace FlClashSpeedTest
             btnFast.Enabled = !on;
             btnSwitch.Enabled = !on;
             btnCloseConn.Enabled = !on;
-            btnExit.Enabled = !on;
             btnConnect.Enabled = !on;
             btnStop.Enabled = on;
             groupCombo.Enabled = !on;
@@ -1489,11 +782,6 @@ namespace FlClashSpeedTest
             btnClearFilter.Enabled = !on;
             filterPreset.Enabled = !on && savedFilters.Count > 0;
             btnDelFilter.Enabled = !on && filterPreset.SelectedItem != null;
-            chkSchedule.Enabled = !on;
-            scopeCombo.Enabled = !on;
-            intervalBox.Enabled = !on;
-            chkAutoSwitch.Enabled = !on;
-            chkDisconnect.Enabled = !on;
         }
 
         private async Task<NodeSession> OpenSessionAsync(string node, string url, CancellationToken token)
@@ -1561,8 +849,8 @@ namespace FlClashSpeedTest
         {
             if (testing) return;
             if (string.IsNullOrEmpty(groupName)) { SetStatus("请先连接 FlClash 并选择测试组。"); return; }
-            var leaves = ExpandTestCandidates(names);
-            if (leaves.Count == 0) { SetStatus("没有可测的叶子节点（自动组内也没有可用成员）。"); return; }
+            var leaves = names.Where(IsLeafProxy).ToList();
+            if (leaves.Count == 0) { SetStatus("所选项目都是自动组（如 自动选择），没有可测的叶子节点。"); return; }
             var url = urlBox.Text.Trim();
             if (string.IsNullOrEmpty(url)) { SetStatus("请填写测速 URL。"); return; }
             int size;
