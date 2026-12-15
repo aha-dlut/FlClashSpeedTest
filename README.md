@@ -6,6 +6,12 @@
 
 FlClash 自带的“测速”只看延迟，看不出哪个节点下载快。这个工具会通过本地代理实际下载数据，按 MB/s 排序，并支持并发测试和关键词筛选。
 
+## 下载
+
+从 [GitHub Releases](https://github.com/aha-dlut/FlClashSpeedTest/releases) 下载 `FlClashSpeedTest.exe`。
+
+当前版本未做代码签名，Windows SmartScreen 可能提示“未知发布者”：点“更多信息 → 仍要运行”即可。
+
 ## 功能
 
 - 自动读取 FlClash 当前配置（节点、分组、端口、API 密钥）
